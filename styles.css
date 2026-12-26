@@ -654,7 +654,10 @@ body.viewer .counter { grid-template-columns: 1fr; }
   .controls .btn:not(.big) { min-width: 52px; flex: 0 0 auto; }
   .controls .btn.big { min-width: 0; flex: 1 1 auto; max-width: 180px; }
   .counter .btn.icon { width: 30px; height: 30px; min-height: 30px; }
-  .levels input { min-width: 0; padding: 8px 4px; }
+  .levels input { min-width: 0; padding: 8px 3px; font-size: .85rem; text-align: center; appearance: textfield; -moz-appearance: textfield; }
+  .levels input::-webkit-inner-spin-button, .levels input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  /* Small e big precisam de mais espaço (até 6 dígitos) do que ante e minutos */
+  .levels input[data-f="ante"], .levels input[data-f="min"] { width: 46px; }
   .levels td { padding: 3px 2px; }
   .levels td:first-child { width: 22px; }
 }
