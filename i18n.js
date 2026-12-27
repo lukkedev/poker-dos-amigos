@@ -91,6 +91,8 @@ const EN = {
   'Decisão': 'Decision',
   'toque para iniciar': 'tap to start',
   'toque para reiniciar': 'tap to restart',
+  'tempo correndo': 'time running',
+  'aguardando': 'waiting',
   'tempo esgotado': "time's up",
   'Parar': 'Stop',
   '🔊 Som': '🔊 Sound',
@@ -260,8 +262,8 @@ const EN = {
   'Empate na mesma mão: vence quem tiver a carta mais alta (o "kicker"). O Ás pode ser a carta mais baixa na sequência A-2-3-4-5.':
     'Tie with the same hand: the highest card (the "kicker") wins. The Ace can be the lowest card in the straight A-2-3-4-5.',
   'Cronômetro de decisão': 'Shot clock',
-  'Opcional. Quando ligado, aparece na tela do timer um relógio para o jogador decidir a jogada. Toque nele para iniciar ou reiniciar.':
-    'Optional. When on, a clock appears on the timer screen for a player to make their decision. Tap it to start or restart.',
+  'Opcional. Quando ligado, aparece na tela do timer um relógio para o jogador decidir a jogada. Toque nele para iniciar ou reiniciar. Aparece também na tela cheia, no modo TV e para quem acompanha a mesa ao vivo.':
+    'Optional. When on, a clock appears on the timer screen for a player to make their decision. Tap it to start or restart. It also shows in fullscreen, in TV mode and for everyone watching the live table.',
   'Mostrar na tela do timer': 'Show on the timer screen',
   'Segundos': 'Seconds',
   'A, K, Q, J e 10 do mesmo naipe': 'A, K, Q, J and 10 of the same suit',

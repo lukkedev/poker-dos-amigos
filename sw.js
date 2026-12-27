@@ -1,6 +1,6 @@
 // Service worker: guarda os arquivos do app para funcionar offline.
 // Ao mudar qualquer arquivo do app, aumente a versão abaixo para os celulares baixarem a nova versão.
-const CACHE = 'poker-dos-amigos-v30';
+const CACHE = 'poker-dos-amigos-v32';
 const ASSETS = [
   './',
   './index.html',
@@ -39,8 +39,11 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     fetch(e.request)
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy));
+        // Só guarda respostas completas: uma página de erro não pode virar a cópia offline
+        if (res.status === 200 && res.type === 'basic') {
+          const copy = res.clone();
+          e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {}));
+        }
         return res;
       })
       .catch(() => caches.match(e.request, { ignoreSearch: true }))

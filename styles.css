@@ -340,7 +340,7 @@ html.tv .table-alert .btn { display: none; }
 .draw-name.done { color: var(--accent); text-shadow: 0 0 24px rgba(232, 177, 58, .5); animation: pulse .8s ease-in-out 2; }
 
 /* Modo TV: só o timer e a tabela, sem botões */
-html.tv .controls, html.tv .toggles, html.tv .shot-clock,
+html.tv .controls, html.tv .toggles,
 html.tv .viewer-banner, html.tv .live-pill { display: none !important; }
 /* Fichas na mesa: só no modo TV, como 4º quadro ao lado de pote, jogadores e stack médio */
 .stat.tv-only { display: none; }
@@ -351,13 +351,13 @@ html.tv .stats { grid-template-columns: repeat(4, 1fr); max-width: none; }
   html.fs.tv .blinds-now .val { font-size: min(8.5vw, 13vh); }
   html.fs.tv .stat .val { font-size: min(2.4vw, 3.8vh); }
 }
-.tv-bar { position: fixed; right: 12px; bottom: 12px; z-index: 50; display: flex; gap: 8px; opacity: .25; transition: opacity .2s; }
+.tv-bar { position: fixed; left: 12px; bottom: 12px; z-index: 50; display: flex; gap: 8px; opacity: .25; transition: opacity .2s; }
 .tv-bar:hover, .tv-bar:focus-within { opacity: 1; }
 .tv-bar[hidden] { display: none; }
 
 /* Tela cheia: esconde o topo e mostra tudo numa tela só — timer à esquerda, tabela do pote à direita.
    A classe .fs no <html> é ligada pelo app.js quando entra em tela cheia. */
-html.fs .topbar { display: none; }
+html.fs .topbar, html.fs .viewer-banner { display: none; }
 html.fs main { max-width: none; height: 100vh; height: 100dvh; padding: 2vh 2vw; overflow: hidden; }
 html.fs #tab-timer.active {
   display: grid;
@@ -423,6 +423,44 @@ html.fs .pot-table td { padding: .9vh 6px; }
   html.fs .pot-table th { font-size: min(2.6vw, 1.4vh); }
   html.fs .pot-table td { padding: .6vh 3px; }
 }
+
+/* Cronômetro de decisão na tela cheia e na TV: grande, em cima da tabela do pote */
+html.fs #tab-timer.active:has(#shotClock:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 38vw);
+  grid-template-rows: auto minmax(0, 1fr);
+  row-gap: 2vh;
+}
+html.fs #tab-timer:has(#shotClock:not([hidden])) .timer-main { grid-column: 1; grid-row: 1 / -1; }
+html.fs #tab-timer:has(#shotClock:not([hidden])) .shot-clock { grid-column: 2; grid-row: 1; }
+html.fs #tab-timer:has(#shotClock:not([hidden])) .pot-ranking { grid-column: 2; grid-row: 2; align-self: start; }
+html.fs #tab-timer:has(#shotClock:not([hidden])):has(#potRankingCard[hidden]) .shot-clock { grid-row: 1 / -1; }
+html.fs #tab-timer:has(#shotClock:not([hidden])):has(#potRankingCard[hidden]) .clock { font-size: min(17vw, 22vh); }
+html.fs #tab-timer.active:has(#shotClock:not([hidden]))::before { left: 31%; }
+html.fs .shot-clock { margin: 0; padding: 6px; }
+html.fs #tab-timer:has(#shotClock:not([hidden])) .pot-table td { padding-top: .5vh; padding-bottom: .5vh; }
+html.fs #tab-timer:has(#shotClock:not([hidden])) .pot-ranking { padding-top: 1.2vh; padding-bottom: 1.2vh; }
+html.fs .shot-btn { width: min(28vh, 24vw); height: min(28vh, 24vw); }
+html.fs .shot-btn .lbl, html.fs .shot-hint { font-size: max(9px, min(1.9vh, 1.4vw)); }
+html.fs .shot-val { font-size: min(13vh, 11vw); }
+@media (orientation: portrait) {
+  html.fs #tab-timer.active:has(#shotClock:not([hidden])) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); row-gap: 1.2vh; }
+  html.fs #tab-timer:has(#shotClock:not([hidden])) .timer-main { grid-row: 1; }
+  html.fs #tab-timer:has(#shotClock:not([hidden])) .shot-clock,
+  html.fs #tab-timer:has(#shotClock:not([hidden])):has(#potRankingCard[hidden]) .shot-clock { grid-column: 1; grid-row: 2; }
+  html.fs #tab-timer:has(#shotClock:not([hidden])) .pot-ranking { grid-column: 1; grid-row: 3; align-self: stretch; }
+  html.fs #tab-timer.active:has(#shotClock:not([hidden]))::before { left: 50%; }
+  html.fs .shot-btn { width: 13vh; height: 13vh; }
+  html.fs .shot-val { font-size: 5.5vh; }
+}
+/* Quem acompanha (fora da tela cheia): cronômetro no topo, para ver sem rolar a página */
+html:not(.fs) body.viewer #tab-timer.active { display: flex; flex-direction: column; }
+html:not(.fs) body.viewer .shot-clock { order: -1; margin: 0 0 10px; }
+html:not(.fs) body.viewer .shot-btn { width: 112px; height: 112px; }
+html:not(.fs) body.viewer .shot-val { font-size: 2.4rem; }
+html:not(.fs) body.viewer .pot-ranking { width: 100%; }
+/* Quem acompanha só olha: o cronômetro não parece um botão */
+body.viewer .shot-btn { cursor: default; }
+body.viewer .shot-btn:active { transform: none; }
 
 /* ---------- Textos de apoio ---------- */
 .hint { color: var(--muted); font-size: .85rem; margin: 8px 0; line-height: 1.4; }
@@ -513,6 +551,8 @@ body.no-scroll { overflow: hidden; }
   margin: auto 0;
   box-shadow: 0 12px 40px rgba(0, 0, 0, .6);
 }
+.qr { background: #fff; border-radius: 10px; padding: 4px; line-height: 0; flex: 0 0 auto; }
+.qr svg { width: 168px; height: 168px; display: block; }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
 .sheet-head h2 { margin: 0; font-family: var(--display); font-weight: 400; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); font-size: 1.3rem; }
 
@@ -609,10 +649,10 @@ body.viewer #addPlayerForm,
 body.viewer #saveStructureForm,
 body.viewer #defaultMin,
 body.viewer label:has(#defaultMin),
-body.viewer .host-only,
+body.viewer .host-only { display: none !important; }
 body.viewer main input:not(.viewer-ok),
 body.viewer main select,
-body.viewer main textarea,
+body.viewer main textarea { pointer-events: none; }
 body.viewer main input:not(.viewer-ok):not([type="checkbox"]),
 body.viewer main select { background: transparent; border-color: transparent; }
 body.viewer .counter { grid-template-columns: 1fr; }

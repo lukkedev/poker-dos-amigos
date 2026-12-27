@@ -12,6 +12,7 @@
   const NEW_ORIGIN = 'https://poker-dos-amigos-app.vercel.app';
   const KEYS = ['pokerBlindTimer.v1', 'pokerBlindTimer.sync', 'pokerBlindTimer.lang'];
   const TAG = '#migrar=';
+  const DONE = 'pokerBlindTimer.migrado';
 
   const toB64 = (bytes) => {
     let bin = '';
@@ -32,9 +33,11 @@
     try {
       const data = {};
       KEYS.forEach((k) => { const v = localStorage.getItem(k); if (v !== null) data[k] = v; });
-      if (Object.keys(data).length) {
+      // Leva os dados uma vez só: abrir o endereço antigo de novo não traz dados velhos por cima dos novos
+      if (Object.keys(data).length && !localStorage.getItem(DONE)) {
         const bytes = new TextEncoder().encode(JSON.stringify(data));
         hash = TAG + (canZip ? 'z' + toB64(await pipe(bytes, new CompressionStream('deflate-raw'))) : 'p' + toB64(bytes));
+        if (navigator.onLine) localStorage.setItem(DONE, '1');
       }
     } catch (e) { /* sem dados para levar: vai assim mesmo */ }
     // Mantém ?mesa=CÓDIGO (convite da mesa ao vivo) no endereço novo

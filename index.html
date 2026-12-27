@@ -72,20 +72,20 @@
         <div class="stat tv-only"><span class="lbl">Fichas na mesa</span><span class="val" id="chipsTimer">0</span></div>
       </div>
 
+      <div class="toggles">
+        <button class="btn small toggle viewer-ok" id="soundBtn">🔊 Som</button>
+        <button class="btn small viewer-ok" id="fullscreenBtn">⛶ Tela cheia</button>
+        <button class="btn small viewer-ok live-btn" id="liveBtn">📡 Ao vivo</button>
+      </div>
+      </div>
+
       <div class="shot-clock" id="shotClock" hidden>
         <button class="shot-btn viewer-ok" id="shotBtn" title="Tocar para iniciar / reiniciar">
           <span class="lbl">Decisão</span>
           <span class="shot-val" id="shotVal">30</span>
           <span class="shot-hint" id="shotHint">toque para iniciar</span>
         </button>
-        <button class="btn small viewer-ok" id="shotStopBtn">Parar</button>
-      </div>
-
-      <div class="toggles">
-        <button class="btn small toggle viewer-ok" id="soundBtn">🔊 Som</button>
-        <button class="btn small viewer-ok" id="fullscreenBtn">⛶ Tela cheia</button>
-        <button class="btn small viewer-ok live-btn" id="liveBtn">📡 Ao vivo</button>
-      </div>
+        <button class="btn small" id="shotStopBtn">Parar</button>
       </div>
 
       <div class="card pot-ranking" id="potRankingCard" hidden>
@@ -257,12 +257,12 @@
         <p class="hint">Empate na mesma mão: vence quem tiver a carta mais alta (o "kicker"). O Ás pode ser a carta mais baixa na sequência A-2-3-4-5.</p>
       </div>
 
-      <div class="card">
+      <div class="card host-only">
         <h2>Cronômetro de decisão</h2>
-        <p class="hint">Opcional. Quando ligado, aparece na tela do timer um relógio para o jogador decidir a jogada. Toque nele para iniciar ou reiniciar.</p>
-        <label class="check"><input type="checkbox" id="shotEnabled" class="viewer-ok"> Mostrar na tela do timer</label>
+        <p class="hint">Opcional. Quando ligado, aparece na tela do timer um relógio para o jogador decidir a jogada. Toque nele para iniciar ou reiniciar. Aparece também na tela cheia, no modo TV e para quem acompanha a mesa ao vivo.</p>
+        <label class="check"><input type="checkbox" id="shotEnabled"> Mostrar na tela do timer</label>
         <div class="grid-settings">
-          <label>Segundos <input type="number" class="viewer-ok" id="shotSecs" min="5" max="300" step="5"></label>
+          <label>Segundos <input type="number" id="shotSecs" min="5" max="300" step="5"></label>
         </div>
       </div>
     </section>

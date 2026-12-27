@@ -58,11 +58,16 @@ function defaultState() {
   };
 }
 
+// Dados que vêm de fora (link, código de backup, mesa ao vivo) não podem trazer HTML escondido.
+// Nomes ficam como foram digitados: eles são escapados na hora de mostrar.
+const cleanValue = (k, v) => (typeof v === 'string' && k !== 'name' ? v.replace(/[<>"]/g, '') : v);
+const cleanData = (obj) => JSON.parse(JSON.stringify(obj), cleanValue);
+
 let state = load();
 
 function load() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY), cleanValue);
     if (saved && saved.levels && saved.levels.length) {
       const d = defaultState();
       const s = {
@@ -94,7 +99,7 @@ function save() {
   if (sync.mode === 'viewer') {
     // Acompanhando outra mesa: não sobrescreve o torneio deste aparelho, só as preferências.
     try {
-      const local = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+      const local = JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultState();
       local.prefs = state.prefs;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(local));
     } catch (e) { /* ignora */ }
@@ -112,8 +117,12 @@ const num = (v) => {
 const int = (v) => Math.floor(num(v));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const fmtNum = (n) => Number(n).toLocaleString(LOCALE());
-const fmtMoneyC = (n, cur) =>
-  `${cur} ${Number(n).toLocaleString(LOCALE(), { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+// Valor inteiro sem centavos (R$ 10); com centavos, sempre duas casas (R$ 17,50)
+const fmtMoneyC = (n, cur) => {
+  const v = Math.round(Number(n) * 100) / 100;
+  const digits = Number.isInteger(v) ? 0 : 2;
+  return `${cur} ${v.toLocaleString(LOCALE(), { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+};
 const fmtMoney = (n) => fmtMoneyC(n, state.settings.currency);
 const fmtTime = (ms) => {
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -355,6 +364,14 @@ function clampLevel() {
   }
 }
 
+// O nível atual ficou mais curto que o tempo que falta? Limita ao tamanho do nível.
+function capRemaining() {
+  const max = levelMs(T().level);
+  if (remaining() <= max) return;
+  T().remainingMs = max;
+  if (T().running) T().endAt = Date.now() + max;
+}
+
 function start() {
   if (remaining() <= 0) T().remainingMs = levelMs(T().level);
   T().endAt = Date.now() + T().remainingMs;
@@ -402,8 +419,8 @@ function tick() {
         t.running = false; t.endAt = null; t.remainingMs = 0;
         setWakeLock(false);
       }
+      if (changed || !t.running) playLevelSound(!!state.levels[t.level].isBreak); // também no fim do último nível
       if (changed) {
-        playLevelSound(!!state.levels[t.level].isBreak);
         renderLevels(); renderPlayers();
       }
       save();
@@ -541,7 +558,8 @@ document.addEventListener('webkitfullscreenchange', renderToggles);
 // Atalhos de teclado (desktop): espaço = play/pause, setas = níveis, F = tela cheia
 document.addEventListener('keydown', (e) => {
   if (e.target.matches('input, textarea, select')) return;
-  if (!$('#modal').hidden) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return; // não atrapalha atalhos do navegador (ex.: Ctrl+F)
+  if (!$('#modal').hidden || !$('#drawModal').hidden || !$('#liveSheet').hidden) return;
   if (!$('#tab-timer').classList.contains('active')) return;
   if (sync.mode === 'viewer' && e.code !== 'KeyF') return;
   if (e.code === 'Space') { e.preventDefault(); $('#playBtn').click(); }
@@ -589,6 +607,7 @@ $('#levelsBody').addEventListener('change', (e) => {
   // Se o small ficou maior que o big, sugere big = 2x small
   if (f === 'sb' && state.levels[i].bb < v) state.levels[i].bb = v * 2;
   if (f === 'min' && notStarted) T().remainingMs = levelMs(i);
+  if (i === T().level) capRemaining();
   save(); renderLevels(); renderTimer();
 });
 
@@ -599,6 +618,13 @@ $('#levelsBody').addEventListener('click', (e) => {
   const i = +del.dataset.del;
   state.levels.splice(i, 1);
   if (i < T().level) T().level--;
+  else if (i === T().level) {
+    // Apagou o nível atual: o próximo assume, com o tempo cheio dele
+    T().level = Math.min(T().level, state.levels.length - 1);
+    T().remainingMs = levelMs(T().level);
+    if (T().running) T().endAt = Date.now() + T().remainingMs;
+    warnedLevel = -1;
+  }
   clampLevel();
   save(); renderLevels(); renderTimer(); renderPlayers();
 });
@@ -617,8 +643,10 @@ $('#addBreakBtn').addEventListener('click', () => {
 
 $('#applyMinBtn').addEventListener('click', () => {
   const m = Math.max(1, num($('#defaultMin').value));
+  const notStarted = !T().running && T().remainingMs === levelMs(T().level);
   state.levels.forEach((l) => { if (!l.isBreak) l.min = m; });
-  if (!T().running && !state.levels[T().level].isBreak) T().remainingMs = levelMs(T().level);
+  if (notStarted) T().remainingMs = levelMs(T().level);
+  else capRemaining(); // nível em andamento: não perde o tempo já jogado
   save(); renderLevels(); renderTimer();
 });
 
@@ -645,7 +673,7 @@ let genPlayersTouched = false;
 function genOptions() {
   const s = state.settings;
   const players = Math.max(2, int($('#genPlayers').value) || 2);
-  const rebuysOn = s.chipsRebuy > 0 && (s.rebuyUntil > 0 || s.maxRebuys > 0);
+  const rebuysOn = s.chipsRebuy > 0; // rebuyUntil e maxRebuys em 0 = sem limite
   const expRebuys = rebuysOn ? Math.round(players * 0.5) : 0; // metade dos jogadores faz rebuy, em média
   const expAddons = addonEnabled() && s.chipsAddon > 0 ? Math.round(players * 0.75) : 0;
   return {
@@ -1274,6 +1302,13 @@ $('#addPlayerForm').addEventListener('submit', (e) => {
 });
 
 function setOut(p, out) {
+  if (p.out && !out && p.table) {
+    // Voltou ao jogo: se a mesa dele foi quebrada ou o lugar foi ocupado, ganha outro lugar
+    const active = activeTables().map(([t]) => t);
+    const table = !active.length || active.includes(p.table) ? p.table : smallestTable();
+    const taken = alivePlayers().some((x) => x !== p && x.table === table && x.seat === p.seat);
+    if (table !== p.table || taken) { p.table = table; p.seat = freeSeat(table, p); }
+  }
   p.out = out;
   if (out) {
     state.outSeq = (state.outSeq || 0) + 1;
@@ -1442,7 +1477,7 @@ async function readCode(code) {
     if (!canCompress) throw new Error('sem suporte');
     bytes = await streamBytes(bytes, new DecompressionStream('deflate-raw'));
   } else if (kind !== 'BT0') throw new Error('prefixo');
-  const data = JSON.parse(new TextDecoder().decode(bytes));
+  const data = JSON.parse(new TextDecoder().decode(bytes), cleanValue);
   if (data.v !== 1 || !Array.isArray(data.l) || !data.l.length) throw new Error('formato');
   return data;
 }
@@ -1537,29 +1572,48 @@ function renderHands() {
 
 /* ---------------- Cronômetro de decisão (opcional) ---------------- */
 let shot = { running: false, endAt: 0, warned: false };
-const shotMs = () => Math.max(5, state.prefs.shotSecs || 30) * 1000;
+// Quem acompanha uma mesa ao vivo vê o cronômetro de quem transmite: { on, secs }
+let remoteShot = null;
+const shotCfg = () => (sync.mode === 'viewer'
+  ? remoteShot || { on: false, secs: 30 }
+  : { on: !!state.prefs.shotClock, secs: state.prefs.shotSecs || 30 });
+const shotMs = () => Math.max(5, shotCfg().secs) * 1000;
 
 function renderShotSettings() {
   $('#shotEnabled').checked = !!state.prefs.shotClock;
   $('#shotSecs').value = state.prefs.shotSecs || 30;
-  $('#shotClock').hidden = !state.prefs.shotClock;
+  $('#shotClock').hidden = !shotCfg().on;
   renderShot();
 }
 function renderShot() {
   const left = shot.running ? Math.max(0, shot.endAt - Date.now()) : (shot.endAt ? 0 : shotMs());
   const secs = Math.ceil(left / 1000);
   setText($('#shotVal'), String(secs));
-  setText($('#shotHint'), tr(shot.running ? 'toque para reiniciar' : (shot.endAt ? 'tempo esgotado' : 'toque para iniciar')));
+  const watching = sync.mode === 'viewer';
+  setText($('#shotHint'), tr(shot.running
+    ? (watching ? 'tempo correndo' : 'toque para reiniciar')
+    : (shot.endAt ? 'tempo esgotado' : (watching ? 'aguardando' : 'toque para iniciar'))));
   $('#shotBtn').classList.toggle('running', shot.running);
   $('#shotBtn').classList.toggle('danger', (shot.running && secs <= 10) || (!shot.running && !!shot.endAt));
 }
 function startShot() {
+  if (sync.mode === 'viewer') return; // só quem transmite controla
   shot = { running: true, endAt: Date.now() + shotMs(), warned: false };
   renderShot();
+  if (sync.mode === 'host') schedulePush(0);
 }
 function stopShot() {
   shot = { running: false, endAt: 0, warned: false };
   renderShot();
+  if (sync.mode === 'host') schedulePush(0);
+}
+// Cronômetro recebido de quem transmite (horários no relógio do servidor)
+function applyRemoteShot(r) {
+  remoteShot = { on: !!(r && r.on), secs: (r && r.secs) || 30 };
+  const endAt = remoteShot.on && r.endAt ? r.endAt - clockOffset : 0;
+  const left = endAt - Date.now();
+  const same = shot.running && Math.abs(endAt - shot.endAt) < 1500; // mesma contagem: não repete o aviso de 10 s
+  shot = { running: !!endAt && !!r.running && left > 0, endAt, warned: same ? shot.warned : left <= 10000 };
 }
 function tickShot() {
   if (!shot.running) return;
@@ -1624,6 +1678,7 @@ function snapshot() {
     players: state.players, outSeq: state.outSeq, dealers: state.dealers,
   }));
   if (s.timer.running && s.timer.endAt) s.timer.endAt += clockOffset; // para o relógio do servidor
+  s.shot = { ...shotCfg(), running: shot.running, endAt: shot.endAt ? shot.endAt + clockOffset : 0 };
   return s;
 }
 
@@ -1707,6 +1762,8 @@ function leaveTable(message) {
   clearTimeout(pollTimer);
   remoteV = -1;
   state = load(); // volta para o torneio deste aparelho
+  remoteShot = null;
+  shot = { running: false, endAt: 0, warned: false };
   renderAll();
   renderLive();
   if (message) notify(message);
@@ -1714,7 +1771,7 @@ function leaveTable(message) {
 
 function applyRemote(j) {
   remoteV = j.v;
-  const s = j.state;
+  const s = j.state && cleanData(j.state);
   if (!s) return; // mesa criada, mas ainda sem dados
   state.levels = s.levels && s.levels.length ? s.levels : defaultLevels();
   state.settings = { ...defaultSettings(), ...s.settings };
@@ -1724,6 +1781,7 @@ function applyRemote(j) {
   const t = { ...defaultState().timer, ...s.timer };
   if (t.running && t.endAt) t.endAt -= clockOffset; // para o relógio deste aparelho
   state.timer = t;
+  applyRemoteShot(s.shot);
   renderAll();
 }
 
@@ -1743,7 +1801,9 @@ async function poll() {
     if (e.status === 404) return leaveTable(tr('A mesa {code} foi encerrada.', { code: sync.code }));
   }
   renderLiveStatus();
-  schedulePoll(document.visibilityState === 'visible' ? 2000 : 6000);
+  // Na TV com o cronômetro de decisão ligado, busca a cada 1 s para ele aparecer mais rápido
+  const fast = isTv() && remoteShot && remoteShot.on;
+  schedulePoll(document.visibilityState === 'visible' ? (fast ? 1000 : 2000) : 6000);
 }
 
 function renderAll() {
@@ -1904,6 +1964,7 @@ renderHands();
 renderShotSettings();
 startLive();
 tick();
+if (state.timer.running) setWakeLock(true); // recarregou a página com o timer rodando
 setInterval(tick, 250);
 
 if ('serviceWorker' in navigator) {
